@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 
 export interface Question {
   id: string;
@@ -11,6 +10,7 @@ export interface Question {
   score: number | null;
   view_count: number | null;
   creation_date: string | null;
+  vectorScore?: number;
 }
 
 export interface SearchFilters {
@@ -27,56 +27,39 @@ export interface UseQuestionsOptions extends SearchFilters {
   pageSize: number;
 }
 
+async function fetchQuestions(options: UseQuestionsOptions): Promise<{
+  questions: Question[];
+  totalCount: number;
+}> {
+  const response = await fetch("/api/questions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      searchQuery: options.searchQuery,
+      minScore: options.minScore,
+      dateFrom: options.dateFrom?.toISOString() || null,
+      dateTo: options.dateTo?.toISOString() || null,
+      sortBy: options.sortBy,
+      sortOrder: options.sortOrder,
+      page: options.page,
+      pageSize: options.pageSize,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch questions");
+  }
+
+  return response.json();
+}
+
 export function useQuestions(options: UseQuestionsOptions) {
   const { searchQuery, minScore, dateFrom, dateTo, sortBy, sortOrder, page, pageSize } = options;
 
   return useQuery({
     queryKey: ["questions", searchQuery, minScore, dateFrom, dateTo, sortBy, sortOrder, page, pageSize],
-    queryFn: async () => {
-      let query = supabase
-        .from("questions")
-        .select("*", { count: "exact" });
-
-      // Full-text search
-      if (searchQuery.trim()) {
-        const searchTerms = searchQuery.trim().split(/\s+/).join(" & ");
-        query = query.textSearch("search_vector", searchTerms, {
-          type: "websearch",
-          config: "english",
-        });
-      }
-
-      // Score filter
-      if (minScore !== null && minScore > 0) {
-        query = query.gte("score", minScore);
-      }
-
-      // Date range filter
-      if (dateFrom) {
-        query = query.gte("creation_date", dateFrom.toISOString());
-      }
-      if (dateTo) {
-        query = query.lte("creation_date", dateTo.toISOString());
-      }
-
-      // Sorting
-      query = query.order(sortBy, { ascending: sortOrder === "asc" });
-
-      // Pagination
-      const from = (page - 1) * pageSize;
-      const to = from + pageSize - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
-
-      if (error) {
-        throw error;
-      }
-
-      return {
-        questions: data as Question[],
-        totalCount: count ?? 0,
-      };
-    },
+    queryFn: () => fetchQuestions(options),
   });
 }

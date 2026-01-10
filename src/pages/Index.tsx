@@ -49,7 +49,7 @@ const Index = () => {
             Stack Overflow Search
           </h1>
           <p className="text-muted-foreground">
-            Search through questions and answers
+            Search through questions and answers with AI-powered semantic search
           </p>
         </div>
       </header>
@@ -60,7 +60,6 @@ const Index = () => {
         <SearchBar
           value={searchQuery}
           onChange={handleFilterChange(setSearchQuery)}
-          placeholder="Search questions, answers, or keywords..."
         />
 
         {/* Filters */}
@@ -81,6 +80,7 @@ const Index = () => {
         {data && !isLoading && (
           <p className="text-sm text-muted-foreground">
             {data.totalCount.toLocaleString()} results found
+            {deferredSearchQuery && " (sorted by relevance)"}
           </p>
         )}
 
